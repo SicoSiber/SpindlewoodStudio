@@ -129,12 +129,14 @@
         const DEFAULT_ROSTER = [
             'Harrow',
             'Schnagnus Schnarlson',
+            'The Captain',
             "Addy's Ranger",
             'Chad',
-            'Lulu',
+            'Lola',
             'Fig B',
             'Floyd Chowder',
-            'Biotch'
+            'Biotch',
+            'Piccolo'
         ];
 
         let availableSheets = [...DEFAULT_ROSTER];
@@ -376,21 +378,36 @@
                     const matType = headerCols[c];
                     if (!cellVal || !matType) continue;
 
-                    // Match e.g. "1u", "2r", "1v", "1l"
-                    const matches = [...cellVal.matchAll(/(\d+)\s*([urvlURVL])/g)];
-                    for (const m of matches) {
-                        const qty = m[1];
-                        const key = m[2].toLowerCase();
-                        const rarityInfo = rarityMap[key] || { name: 'Unknown', class: '' };
+                    // Parse tokens like "1u", "2r", or positional numbers like "#2 #r #v #l"
+                    const slotRarities = ['u', 'r', 'v', 'l'];
+                    const tokens = cellVal.split(/[\s,]+/).filter(Boolean);
+                    tokens.forEach((token, idx) => {
+                        const explicitMatch = token.match(/(\d+)\s*([urvl])|([urvl])\s*(\d+)/i);
+                        let qty = null;
+                        let key = null;
 
-                        materials.push({
-                            quantity: qty,
-                            rarity: rarityInfo.name,
-                            rarityClass: rarityInfo.class,
-                            material: matType,
-                            affinity: affinity.toLowerCase() === 'normal' ? '' : affinity
-                        });
-                    }
+                        if (explicitMatch) {
+                            qty = explicitMatch[1] || explicitMatch[4];
+                            key = (explicitMatch[2] || explicitMatch[3]).toLowerCase();
+                        } else {
+                            const numOnlyMatch = token.match(/(\d+)/);
+                            if (numOnlyMatch && idx < slotRarities.length) {
+                                qty = numOnlyMatch[1];
+                                key = slotRarities[idx];
+                            }
+                        }
+
+                        if (qty && key) {
+                            const rarityInfo = rarityMap[key] || { name: 'Unknown', class: '' };
+                            materials.push({
+                                quantity: qty,
+                                rarity: rarityInfo.name,
+                                rarityClass: rarityInfo.class,
+                                material: matType,
+                                affinity: affinity.toLowerCase() === 'normal' ? '' : affinity
+                            });
+                        }
+                    });
                 }
             }
 
