@@ -1,0 +1,348 @@
+:root {
+    --bg-parchment: #ede4ce;
+    --card-parchment: #f9f5ea;
+    --card-parchment-inner: #f3ecd8;
+    --border-ink: #c9bca0;
+    --border-dark: #8c7853;
+    --border-highlight: #58180d;
+
+    --text-ink: #241f18;
+    --text-muted: #6e624f;
+    --heading-maroon: #58180d;
+    --heading-sub: #7a2012;
+
+    /* Rarity colors tuned for light parchment */
+    --rarity-common: #4a4235;
+    --rarity-common-bg: rgba(74, 66, 53, 0.08);
+    --rarity-uncommon: #166534;
+    --rarity-uncommon-bg: rgba(22, 101, 52, 0.08);
+    --rarity-rare: #1d4ed8;
+    --rarity-rare-bg: rgba(29, 78, 216, 0.08);
+    --rarity-very-rare: #7e22ce;
+    --rarity-very-rare-bg: rgba(126, 34, 206, 0.08);
+    --rarity-legendary: #b45309;
+    --rarity-legendary-bg: rgba(180, 83, 9, 0.08);
+    --rarity-artifact: #991b1b;
+    --rarity-artifact-bg: rgba(153, 27, 27, 0.09);
+    --rarity-varies: #6e624f;
+    --rarity-varies-bg: rgba(110, 98, 79, 0.08);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    background-color: var(--bg-parchment);
+    background-image: url("../apotheosis/parchment_bg.jpg");
+    background-repeat: repeat;
+    color: var(--text-ink);
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.banner-wrapper {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    position: relative;
+    text-align: center;
+}
+
+.skull-banner {
+    width: 100%;
+    max-width: 736px;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    filter: drop-shadow(0 15px 12px rgba(88, 24, 13, 0.12));
+}
+
+header {
+    position: relative;
+    z-index: 10;
+    max-width: 1020px;
+    width: 100%;
+    margin: -35px auto 1.5rem;
+    padding: 0 1.5rem;
+}
+
+.header-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid var(--border-dark);
+}
+
+.brand-titles h1 {
+    font-size: 2.15rem;
+    font-weight: 700;
+    font-variant: small-caps;
+    letter-spacing: 1.5px;
+    color: var(--heading-maroon);
+    line-height: 1.1;
+    text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.brand-titles p {
+    font-size: 0.92rem;
+    color: var(--text-muted);
+    font-style: italic;
+    margin-top: 0.2rem;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.btn-secondary {
+    display: inline-block;
+    text-decoration: none;
+    color: var(--heading-maroon);
+    background: var(--card-parchment);
+    border: 1px solid var(--border-dark);
+    padding: 0.45rem 0.9rem;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-secondary:hover {
+    background: #fffdf8;
+    border-color: var(--heading-maroon);
+}
+
+main {
+    max-width: 1020px;
+    width: 100%;
+    margin: 0 auto 3rem;
+    padding: 0 1.5rem;
+    flex: 1;
+}
+
+/* Filter & Search Controls */
+.controls-card {
+    background: var(--card-parchment);
+    border: 1px solid var(--border-dark);
+    border-top: 3px solid var(--heading-maroon);
+    border-radius: 6px;
+    padding: 1.1rem 1.25rem;
+    box-shadow: 0 4px 14px rgba(60, 42, 20, 0.08);
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.95rem;
+}
+
+.rarity-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.rarity-tab {
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 0.4rem 0.8rem;
+    border-radius: 4px;
+    border: 1px solid var(--border-ink);
+    background: var(--card-parchment-inner);
+    color: var(--text-ink);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: all 0.15s ease;
+}
+
+.rarity-tab:hover {
+    border-color: var(--border-dark);
+    background: #fffdf8;
+}
+
+.rarity-tab.active {
+    background: var(--heading-maroon);
+    color: #fffdf8;
+    border-color: var(--heading-maroon);
+}
+
+.rarity-tab .count {
+    font-size: 0.78rem;
+    opacity: 0.8;
+}
+
+.filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.search-input {
+    flex: 1 1 260px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid var(--border-dark);
+    border-radius: 4px;
+    background: #fffdf8;
+    color: var(--text-ink);
+}
+
+.search-input:focus,
+.filter-select:focus {
+    outline: 2px solid rgba(88, 24, 13, 0.25);
+    border-color: var(--heading-maroon);
+}
+
+.filter-select {
+    font-family: inherit;
+    font-size: 0.9rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border-dark);
+    border-radius: 4px;
+    background: #fffdf8;
+    color: var(--text-ink);
+    cursor: pointer;
+}
+
+.results-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+/* Item Cards */
+.items-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.item-card {
+    background: var(--card-parchment);
+    border: 1px solid var(--border-ink);
+    border-left: 4px solid var(--border-dark);
+    border-radius: 5px;
+    padding: 1rem 1.1rem;
+    box-shadow: 0 2px 8px rgba(60, 42, 20, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.item-card.rarity-common { border-left-color: var(--rarity-common); }
+.item-card.rarity-uncommon { border-left-color: var(--rarity-uncommon); }
+.item-card.rarity-rare { border-left-color: var(--rarity-rare); }
+.item-card.rarity-very-rare { border-left-color: var(--rarity-very-rare); }
+.item-card.rarity-legendary { border-left-color: var(--rarity-legendary); }
+.item-card.rarity-artifact { border-left-color: var(--rarity-artifact); }
+.item-card.rarity-varies { border-left-color: var(--rarity-varies); }
+
+.item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.6rem;
+}
+
+.item-name {
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: var(--heading-maroon);
+    line-height: 1.25;
+}
+
+.rarity-badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 0.18rem 0.5rem;
+    border-radius: 3px;
+    border: 1px solid currentColor;
+    white-space: nowrap;
+}
+
+.badge-common { color: var(--rarity-common); background: var(--rarity-common-bg); }
+.badge-uncommon { color: var(--rarity-uncommon); background: var(--rarity-uncommon-bg); }
+.badge-rare { color: var(--rarity-rare); background: var(--rarity-rare-bg); }
+.badge-very-rare { color: var(--rarity-very-rare); background: var(--rarity-very-rare-bg); }
+.badge-legendary { color: var(--rarity-legendary); background: var(--rarity-legendary-bg); }
+.badge-artifact { color: var(--rarity-artifact); background: var(--rarity-artifact-bg); }
+.badge-varies { color: var(--rarity-varies); background: var(--rarity-varies-bg); }
+
+.item-meta {
+    font-size: 0.84rem;
+    font-style: italic;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-ink);
+    padding-bottom: 0.45rem;
+}
+
+.item-desc {
+    font-size: 0.92rem;
+    color: var(--text-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.item-desc.collapsed p:nth-child(n+3) {
+    display: none;
+}
+
+.toggle-desc {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    color: var(--heading-sub);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.15rem 0;
+    text-decoration: underline;
+}
+
+.empty-state {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 2.5rem 1rem;
+    background: var(--card-parchment);
+    border: 1px dashed var(--border-dark);
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+footer {
+    text-align: center;
+    padding: 1.25rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border-ink);
+}
+
+@media (max-width: 600px) {
+    .brand-titles h1 { font-size: 1.7rem; }
+    .items-grid { grid-template-columns: 1fr; }
+}

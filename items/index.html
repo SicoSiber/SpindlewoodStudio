@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2024 D&amp;D Magic Items | Sicosiber</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="banner-wrapper">
+        <img src="../apotheosis/skull_banner.png" alt="Apotheosis Skull" class="skull-banner">
+    </div>
+
+    <header>
+        <div class="header-container">
+            <div class="brand-titles">
+                <h1>2024 Magic Item Compendium</h1>
+                <p>SRD 5.2 magic items browsable by rarity, category, and attunement.</p>
+            </div>
+            <div class="header-actions">
+                <a href="/apotheosis" class="btn-secondary">Apotheosis Tracker</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="controls-card" aria-label="Filter items">
+            <div class="rarity-tabs" id="rarity-tabs"></div>
+
+            <div class="filter-row">
+                <input
+                    id="search-input"
+                    class="search-input"
+                    type="search"
+                    placeholder="Search item name or description..."
+                    autocomplete="off"
+                />
+                <select id="category-select" class="filter-select" aria-label="Filter by category">
+                    <option value="all">All Categories</option>
+                </select>
+                <select id="attunement-select" class="filter-select" aria-label="Filter by attunement">
+                    <option value="all">Any Attunement</option>
+                    <option value="yes">Requires Attunement</option>
+                    <option value="no">No Attunement</option>
+                </select>
+            </div>
+        </section>
+
+        <div class="results-bar">
+            <span id="results-count">Loading items...</span>
+        </div>
+
+        <section class="items-grid" id="items-grid"></section>
+    </main>
+
+    <footer>
+        Data from the D&amp;D 5e SRD 5.2 (2024) via dnd5eapi.co (CC-BY-4.0).
+    </footer>
+
+    <script>
+        const RARITIES = [
+            { key: "all", label: "All" },
+            { key: "common", label: "Common" },
+            { key: "uncommon", label: "Uncommon" },
+            { key: "rare", label: "Rare" },
+            { key: "very-rare", label: "Very Rare" },
+            { key: "legendary", label: "Legendary" },
+            { key: "artifact", label: "Artifact" },
+            { key: "varies", label: "Varies" }
+        ];
+
+        let allItems = [];
+        let activeRarity = "all";
+
+        const tabsEl = document.getElementById("rarity-tabs");
+        const gridEl = document.getElementById("items-grid");
+        const countEl = document.getElementById("results-count");
+        const searchEl = document.getElementById("search-input");
+        const categoryEl = document.getElementById("category-select");
+        const attunementEl = document.getElementById("attunement-select");
+
+        function matchesRarity(itemRarity, key) {
+            if (key === "all") return true;
+            const r = (itemRarity || "").toLowerCase();
+            if (key === "common") return /\bcommon\b/.test(r);
+            if (key === "uncommon") return /\buncommon\b/.test(r);
+            if (key === "very-rare") return /\bvery rare\b/.test(r);
+            if (key === "rare") return /\brare\b/.test(r.replace(/\bvery rare\b/g, ""));
+            if (key === "legendary") return /\blegendary\b/.test(r);
+            if (key === "artifact") return /\bartifact\b/.test(r);
+            if (key === "varies") return r.includes("varies") || r.includes(" or ");
+            return true;
+        }
+
+        function primaryRarityClass(itemRarity) {
+            const r = (itemRarity || "").toLowerCase();
+            if (r.includes("varies") || r.includes(" or ")) return "varies";
+            if (r.includes("artifact")) return "artifact";
+            if (r.includes("legendary")) return "legendary";
+            if (r.includes("very rare")) return "very-rare";
+            if (r.includes("rare")) return "rare";
+            if (r.includes("uncommon")) return "uncommon";
+            if (r.includes("common")) return "common";
+            return "varies";
+        }
+
+        function renderTabs() {
+            tabsEl.innerHTML = "";
+            for (const tier of RARITIES) {
+                const count = allItems.filter((item) => matchesRarity(item.rarity, tier.key)).length;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "rarity-tab" + (activeRarity === tier.key ? " active" : "");
+                btn.innerHTML = `${tier.label} <span class="count">(${count})</span>`;
+                btn.addEventListener("click", () => {
+                    activeRarity = tier.key;
+                    renderTabs();
+                    renderItems();
+                });
+                tabsEl.appendChild(btn);
+            }
+        }
+
+        function populateCategories() {
+            const categories = [...new Set(allItems.map((i) => i.category).filter(Boolean))].sort();
+            for (const cat of categories) {
+                const opt = document.createElement("option");
+                opt.value = cat;
+                opt.textContent = cat;
+                categoryEl.appendChild(opt);
+            }
+        }
+
+        function renderItems() {
+            const q = searchEl.value.trim().toLowerCase();
+            const cat = categoryEl.value;
+            const att = attunementEl.value;
+
+            const filtered = allItems.filter((item) => {
+                if (!matchesRarity(item.rarity, activeRarity)) return false;
+                if (cat !== "all" && item.category !== cat) return false;
+                if (att === "yes" && !item.attunement) return false;
+                if (att === "no" && item.attunement) return false;
+                if (q) {
+                    const haystack = (item.name + " " + item.desc.join(" ")).toLowerCase();
+                    if (!haystack.includes(q)) return false;
+                }
+                return true;
+            });
+
+            countEl.textContent = `Showing ${filtered.length} of ${allItems.length} items`;
+            gridEl.innerHTML = "";
+
+            if (filtered.length === 0) {
+                const empty = document.createElement("div");
+                empty.className = "empty-state";
+                empty.textContent = "No 2024 magic items match your current filters.";
+                gridEl.appendChild(empty);
+                return;
+            }
+
+            const frag = document.createDocumentFragment();
+            for (const item of filtered) {
+                const rClass = primaryRarityClass(item.rarity);
+                const card = document.createElement("article");
+                card.className = `item-card rarity-${rClass}`;
+
+                const header = document.createElement("div");
+                header.className = "item-header";
+
+                const title = document.createElement("h2");
+                title.className = "item-name";
+                title.textContent = item.name;
+
+                const badge = document.createElement("span");
+                badge.className = `rarity-badge badge-${rClass}`;
+                badge.textContent = item.rarity;
+
+                header.append(title, badge);
+
+                const meta = document.createElement("div");
+                meta.className = "item-meta";
+                meta.textContent = `${item.category}${item.attunement ? " • Requires Attunement" : ""}`;
+
+                const desc = document.createElement("div");
+                desc.className = "item-desc";
+                const paragraphs = item.desc && item.desc.length ? item.desc : ["No description available."];
+                const isLong = paragraphs.length > 2;
+                if (isLong) desc.classList.add("collapsed");
+
+                for (const text of paragraphs) {
+                    const p = document.createElement("p");
+                    p.textContent = text;
+                    desc.appendChild(p);
+                }
+
+                card.append(header, meta, desc);
+
+                if (isLong) {
+                    const toggle = document.createElement("button");
+                    toggle.type = "button";
+                    toggle.className = "toggle-desc";
+                    toggle.textContent = "Show full description";
+                    toggle.addEventListener("click", () => {
+                        const collapsed = desc.classList.toggle("collapsed");
+                        toggle.textContent = collapsed ? "Show full description" : "Show less";
+                    });
+                    card.appendChild(toggle);
+                }
+
+                frag.appendChild(card);
+            }
+            gridEl.appendChild(frag);
+        }
+
+        async function init() {
+            try {
+                const res = await fetch("items-2024.json");
+                allItems = await res.json();
+                populateCategories();
+                renderTabs();
+                renderItems();
+            } catch (err) {
+                countEl.textContent = "Failed to load items-2024.json.";
+                console.error(err);
+            }
+        }
+
+        searchEl.addEventListener("input", renderItems);
+        categoryEl.addEventListener("change", renderItems);
+        attunementEl.addEventListener("change", renderItems);
+
+        init();
+    </script>
+</body>
+</html>
