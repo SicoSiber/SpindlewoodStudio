@@ -132,8 +132,8 @@
 
         function hexCenter(x, y) {
             const cx = PAD + R + (x - 1) * DX;
-            const evenOffset = (x % 2 === 0) ? 0.5 * DY : 0;
-            const cy = PAD + 0.5 * DY + (y - 1) * DY + evenOffset;
+            const oddOffset = (x % 2 === 1) ? 0.5 * DY : 0;
+            const cy = PAD + 0.5 * DY + (y - 1) * DY + oddOffset;
             return { cx, cy };
         }
 
