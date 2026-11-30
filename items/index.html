@@ -14,8 +14,8 @@
     <header>
         <div class="header-container">
             <div class="brand-titles">
-                <h1>2024 Magic Item Compendium</h1>
-                <p>SRD 5.2 magic items browsable by rarity, category, and attunement.</p>
+                <h1>D&amp;D Magic Item Compendium</h1>
+                <p>5e &amp; 2024 SRD magic items (2024 overrides 5e) from Raspberry Pi SQLite.</p>
             </div>
             <div class="header-actions">
                 <a href="/apotheosis" class="btn-secondary">Apotheosis Tracker</a>
@@ -35,6 +35,11 @@
                     placeholder="Search item name or description..."
                     autocomplete="off"
                 />
+                <select id="ruleset-select" class="filter-select" aria-label="Filter by ruleset">
+                    <option value="all">All Rulesets</option>
+                    <option value="2024">2024 SRD</option>
+                    <option value="2014">5e (2014 Only)</option>
+                </select>
                 <select id="category-select" class="filter-select" aria-label="Filter by category">
                     <option value="all">All Categories</option>
                 </select>
@@ -48,13 +53,14 @@
 
         <div class="results-bar">
             <span id="results-count">Loading items...</span>
+            <span id="source-status"></span>
         </div>
 
         <section class="items-grid" id="items-grid"></section>
     </main>
 
     <footer>
-        Data from the D&amp;D 5e SRD 5.2 (2024) via dnd5eapi.co (CC-BY-4.0).
+        Data from D&amp;D 5e SRD 5.1 (2014) &amp; SRD 5.2 (2024) via dnd5eapi.co (CC-BY-4.0).
     </footer>
 
     <script>
@@ -72,10 +78,13 @@
         let allItems = [];
         let activeRarity = "all";
 
+        const PI_API_URL = "https://pi.sicosiber.com/api/magic-items";
         const tabsEl = document.getElementById("rarity-tabs");
         const gridEl = document.getElementById("items-grid");
         const countEl = document.getElementById("results-count");
+        const sourceEl = document.getElementById("source-status");
         const searchEl = document.getElementById("search-input");
+        const rulesetEl = document.getElementById("ruleset-select");
         const categoryEl = document.getElementById("category-select");
         const attunementEl = document.getElementById("attunement-select");
 
@@ -133,11 +142,13 @@
 
         function renderItems() {
             const q = searchEl.value.trim().toLowerCase();
+            const rs = rulesetEl.value;
             const cat = categoryEl.value;
             const att = attunementEl.value;
 
             const filtered = allItems.filter((item) => {
                 if (!matchesRarity(item.rarity, activeRarity)) return false;
+                if (rs !== "all" && (item.ruleset || "2024") !== rs) return false;
                 if (cat !== "all" && item.category !== cat) return false;
                 if (att === "yes" && !item.attunement) return false;
                 if (att === "no" && item.attunement) return false;
@@ -154,7 +165,7 @@
             if (filtered.length === 0) {
                 const empty = document.createElement("div");
                 empty.className = "empty-state";
-                empty.textContent = "No 2024 magic items match your current filters.";
+                empty.textContent = "No magic items match your current filters.";
                 gridEl.appendChild(empty);
                 return;
             }
@@ -162,6 +173,7 @@
             const frag = document.createDocumentFragment();
             for (const item of filtered) {
                 const rClass = primaryRarityClass(item.rarity);
+                const ruleset = item.ruleset || "2024";
                 const card = document.createElement("article");
                 card.className = `item-card rarity-${rClass}`;
 
@@ -180,7 +192,15 @@
 
                 const meta = document.createElement("div");
                 meta.className = "item-meta";
-                meta.textContent = `${item.category}${item.attunement ? " • Requires Attunement" : ""}`;
+
+                const metaText = document.createElement("span");
+                metaText.textContent = `${item.category}${item.attunement ? " • Requires Attunement" : ""}`;
+
+                const rsTag = document.createElement("span");
+                rsTag.className = `ruleset-tag ruleset-${ruleset}`;
+                rsTag.textContent = ruleset === "2024" ? "2024" : "5e (2014)";
+
+                meta.append(metaText, rsTag);
 
                 const desc = document.createElement("div");
                 desc.className = "item-desc";
@@ -215,18 +235,29 @@
 
         async function init() {
             try {
-                const res = await fetch("items-2024.json");
+                const res = await fetch(PI_API_URL);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 allItems = await res.json();
-                populateCategories();
-                renderTabs();
-                renderItems();
+                sourceEl.textContent = "Source: Raspberry Pi SQLite (Live)";
             } catch (err) {
-                countEl.textContent = "Failed to load items-2024.json.";
-                console.error(err);
+                console.warn("Pi API unavailable, falling back to local 2024 JSON:", err);
+                try {
+                    const fallback = await fetch("items-2024.json");
+                    allItems = await fallback.json();
+                    sourceEl.textContent = "Source: Static 2024 Fallback";
+                } catch (err2) {
+                    countEl.textContent = "Failed to load magic items.";
+                    console.error(err2);
+                    return;
+                }
             }
+            populateCategories();
+            renderTabs();
+            renderItems();
         }
 
         searchEl.addEventListener("input", renderItems);
+        rulesetEl.addEventListener("change", renderItems);
         categoryEl.addEventListener("change", renderItems);
         attunementEl.addEventListener("change", renderItems);
 
