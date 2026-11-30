@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wildemark Map | Apotheosis</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <div class="header-container">
+            <div class="brand-titles">
+                <h1>Wildemark Map</h1>
+                <p>Hexcrawl atlas of Wildemark (1 hex = 1 league / ~3 miles). Click any tile to edit terrain and community notes.</p>
+            </div>
+            <div class="header-actions">
+                <a href="/apotheosis" class="btn-secondary">Apotheosis Tracker</a>
+                <a href="/items" class="btn-secondary">Magic Items</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="map-panel" aria-label="Wildemark Hex Map">
+            <div class="map-toolbar">
+                <div class="toolbar-group">
+                    <button type="button" class="btn-secondary" id="zoom-in">Zoom +</button>
+                    <button type="button" class="btn-secondary" id="zoom-out">Zoom -</button>
+                    <button type="button" class="btn-secondary" id="focus-start">Focus Beggarstown</button>
+                    <button type="button" class="btn-secondary" id="fit-all">Fit Full Map</button>
+                </div>
+                <div class="toolbar-group">
+                    <input type="text" id="jump-coord" class="jump-input" placeholder="e.g. 19,40" aria-label="Jump to coordinate" />
+                    <button type="button" class="btn-secondary" id="jump-btn">Go</button>
+                </div>
+            </div>
+            <div class="map-viewport" id="map-viewport">
+                <svg id="hex-svg" xmlns="http://www.w3.org/2000/svg">
+                    <g id="hex-layer"></g>
+                </svg>
+            </div>
+        </section>
+
+        <aside class="inspector-card" aria-label="Selected Tile Inspector">
+            <h2 class="inspector-title" id="tile-heading">Select a Hex</h2>
+
+            <div class="field-group">
+                <label for="terrain-select">Terrain Type</label>
+                <select id="terrain-select" class="field-select" disabled>
+                    <option value="Unexplored">Unexplored (Blank)</option>
+                    <option value="Plains">Plains / Easy (1 hr)</option>
+                    <option value="Forest">Forest / Medium (2 hrs)</option>
+                    <option value="Hills">Hills / Medium (2 hrs)</option>
+                    <option value="Mountain">Mountain / Hard (4 hrs)</option>
+                    <option value="Swamp">Swamp / Hard (4 hrs)</option>
+                    <option value="Water">Water</option>
+                    <option value="Sanctuary">Sanctuary / Settlement</option>
+                    <option value="Ruins">Ruins / Landmark</option>
+                </select>
+            </div>
+
+            <div class="travel-hint" id="travel-hint">
+                Click any hex tile on the map to view or update its terrain and community notes.
+            </div>
+
+            <div class="field-group">
+                <label for="notes-input">Community Notes</label>
+                <textarea id="notes-input" class="field-textarea" placeholder="Add landmarks, dangers, factions, or discoveries..." disabled></textarea>
+            </div>
+
+            <button type="button" class="btn-primary" id="save-btn" disabled>Save Tile to Database</button>
+            <div class="save-status" id="save-status">Loading map data from Raspberry Pi...</div>
+
+            <div class="legend-grid" id="legend-grid"></div>
+        </aside>
+    </main>
+
+    <footer>
+        Wildemark hex data stored live on Raspberry Pi SQLite.
+    </footer>
+
+    <script>
+        const API_BASE = "https://pi.sicosiber.com/api/hexes";
+        const COLS = 39; // x: 1..39
+        const ROWS = 42; // y: 0..41
+        const R = 24;
+        const DX = 1.5 * R;
+        const DY = Math.sqrt(3) * R;
+        const PAD = 28;
+        const MAP_W = PAD * 2 + (COLS - 1) * DX + 2 * R;
+        const MAP_H = PAD * 2 + ROWS * DY + 0.5 * DY;
+
+        const TERRAINS = {
+            Unexplored: { fill: "#ffffff", hint: "Uncharted hex. Travel time unknown until explored.", label: "Unexplored" },
+            Plains:     { fill: "#dce69e", hint: "Easy Terrain: 1 hour to cross (4 hours if searching).", label: "Plains (1h)" },
+            Forest:     { fill: "#8cc068", hint: "Medium Terrain: 2 hours to cross (dense forest: 4 hours).", label: "Forest (2h)" },
+            Hills:      { fill: "#d8b665", hint: "Medium Terrain: 2 hours to cross. High vantage point.", label: "Hills (2h)" },
+            Mountain:   { fill: "#b8b2a6", hint: "Hard Terrain: 4 hours to cross.", label: "Mountain (4h)" },
+            Swamp:      { fill: "#7e9670", hint: "Hard Terrain: 4 hours to cross.", label: "Swamp (4h)" },
+            Water:      { fill: "#87b5c9", hint: "Waterway / Lake / Coast.", label: "Water" },
+            Sanctuary:  { fill: "#f5ebd1", hint: "Sanctuary: Secured location; normal resting rules apply.", label: "Sanctuary" },
+            Ruins:      { fill: "#cbb898", hint: "Ruins or Landmark.", label: "Ruins" }
+        };
+
+        const svg = document.getElementById("hex-svg");
+        const layer = document.getElementById("hex-layer");
+        const viewport = document.getElementById("map-viewport");
+        const headingEl = document.getElementById("tile-heading");
+        const terrainEl = document.getElementById("terrain-select");
+        const hintEl = document.getElementById("travel-hint");
+        const notesEl = document.getElementById("notes-input");
+        const saveBtn = document.getElementById("save-btn");
+        const statusEl = document.getElementById("save-status");
+        const legendEl = document.getElementById("legend-grid");
+
+        const tileData = new Map(); // "x,y" -> { coord, x, y, terrain, notes }
+        const cellNodes = new Map(); // "x,y" -> { group, poly, iconGroup, dot }
+        let selectedCoord = null;
+
+        // Pan & Zoom state via SVG viewBox
+        let vb = { x: 0, y: 0, w: MAP_W, h: MAP_H };
+
+        function applyViewBox() {
+            svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+        }
+
+        function hexPoints(cx, cy, r) {
+            const pts = [];
+            for (let i = 0; i < 6; i++) {
+                const a = (Math.PI / 3) * i;
+                pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+            }
+            return pts.join(" ");
+        }
+
+        function hexCenter(x, y) {
+            const cx = PAD + R + (x - 1) * DX;
+            const oddOffset = (x % 2 === 1) ? 0.5 * DY : 0;
+            const cy = PAD + 0.5 * DY + y * DY + oddOffset;
+            return { cx, cy };
+        }
+
+        function createTerrainIcon(terrain, cx, cy) {
+            const ns = "http://www.w3.org/2000/svg";
+            const g = document.createElementNS(ns, "g");
+            g.setAttribute("pointer-events", "none");
+            const y = cy - 4;
+
+            if (terrain === "Sanctuary") {
+                const house = document.createElementNS(ns, "path");
+                house.setAttribute("d", `M ${cx - 8} ${y + 2} L ${cx} ${y - 6} L ${cx + 8} ${y + 2} L ${cx + 6} ${y + 2} L ${cx + 6} ${y + 8} L ${cx - 6} ${y + 8} L ${cx - 6} ${y + 2} Z`);
+                house.setAttribute("fill", "#c8321e");
+                house.setAttribute("stroke", "#3b1d0a");
+                house.setAttribute("stroke-width", "1");
+                g.appendChild(house);
+            } else if (terrain === "Forest") {
+                const tree = document.createElementNS(ns, "path");
+                tree.setAttribute("d", `M ${cx} ${y - 7} L ${cx - 7} ${y + 3} L ${cx - 2} ${y + 3} L ${cx - 2} ${y + 7} L ${cx + 2} ${y + 7} L ${cx + 2} ${y + 3} L ${cx + 7} ${y + 3} Z`);
+                tree.setAttribute("fill", "#3e6b2c");
+                g.appendChild(tree);
+            } else if (terrain === "Hills") {
+                const hills = document.createElementNS(ns, "path");
+                hills.setAttribute("d", `M ${cx - 9} ${y + 5} Q ${cx - 4} ${y - 5} ${cx + 1} ${y + 5} M ${cx - 1} ${y + 5} Q ${cx + 4} ${y - 4} ${cx + 9} ${y + 5}`);
+                hills.setAttribute("fill", "none");
+                hills.setAttribute("stroke", "#5a4622");
+                hills.setAttribute("stroke-width", "1.6");
+                g.appendChild(hills);
+            } else if (terrain === "Mountain") {
+                const mtn = document.createElementNS(ns, "path");
+                mtn.setAttribute("d", `M ${cx - 9} ${y + 6} L ${cx - 2} ${y - 7} L ${cx + 3} ${y + 1} L ${cx + 6} ${y - 3} L ${cx + 10} ${y + 6} Z`);
+                mtn.setAttribute("fill", "#6c675e");
+                mtn.setAttribute("stroke", "#3b3731");
+                mtn.setAttribute("stroke-width", "1");
+                g.appendChild(mtn);
+            } else if (terrain === "Plains") {
+                const grass = document.createElementNS(ns, "path");
+                grass.setAttribute("d", `M ${cx - 4} ${y + 5} L ${cx - 6} ${y - 1} M ${cx} ${y + 5} L ${cx} ${y - 3} M ${cx + 4} ${y + 5} L ${cx + 6} ${y - 1}`);
+                grass.setAttribute("stroke", "#5d6e32");
+                grass.setAttribute("stroke-width", "1.4");
+                g.appendChild(grass);
+            } else if (terrain === "Swamp") {
+                const sw = document.createElementNS(ns, "path");
+                sw.setAttribute("d", `M ${cx - 7} ${y + 4} Q ${cx} ${y + 1} ${cx + 7} ${y + 4} M ${cx - 3} ${y + 2} L ${cx - 3} ${y - 5} M ${cx + 3} ${y + 2} L ${cx + 3} ${y - 4}`);
+                sw.setAttribute("fill", "none");
+                sw.setAttribute("stroke", "#394d2f");
+                sw.setAttribute("stroke-width", "1.3");
+                g.appendChild(sw);
+            } else if (terrain === "Water") {
+                const w = document.createElementNS(ns, "path");
+                w.setAttribute("d", `M ${cx - 8} ${y} Q ${cx - 4} ${y - 3} ${cx} ${y} T ${cx + 8} ${y}`);
+                w.setAttribute("fill", "none");
+                w.setAttribute("stroke", "#2b5b75");
+                w.setAttribute("stroke-width", "1.5");
+                g.appendChild(w);
+            } else if (terrain === "Ruins") {
+                const r = document.createElementNS(ns, "path");
+                r.setAttribute("d", `M ${cx - 6} ${y + 6} L ${cx - 6} ${y - 4} L ${cx + 6} ${y - 4} L ${cx + 6} ${y + 6} M ${cx - 2} ${y + 6} L ${cx - 2} ${y - 4} M ${cx + 2} ${y + 6} L ${cx + 2} ${y - 4}`);
+                r.setAttribute("fill", "none");
+                r.setAttribute("stroke", "#58180d");
+                r.setAttribute("stroke-width", "1.3");
+                g.appendChild(r);
+            }
+            return g;
+        }
+
+        function renderHex(coord) {
+            const node = cellNodes.get(coord);
+            if (!node) return;
+            const data = tileData.get(coord) || { terrain: "Unexplored", notes: "" };
+            const tInfo = TERRAINS[data.terrain] || TERRAINS.Unexplored;
+
+            node.poly.setAttribute("fill", tInfo.fill);
+            node.iconGroup.innerHTML = "";
+            if (data.terrain !== "Unexplored") {
+                const [x, y] = coord.split(",").map(Number);
+                const { cx, cy } = hexCenter(x, y);
+                node.iconGroup.appendChild(createTerrainIcon(data.terrain, cx, cy));
+            }
+            node.dot.style.display = data.notes && data.notes.trim() ? "block" : "none";
+        }
+
+        function buildGrid() {
+            const ns = "http://www.w3.org/2000/svg";
+            const frag = document.createDocumentFragment();
+
+            for (let x = 1; x <= COLS; x++) {
+                for (let y = 0; y < ROWS; y++) {
+                    const coord = `${x},${y}`;
+                    const { cx, cy } = hexCenter(x, y);
+
+                    const g = document.createElementNS(ns, "g");
+                    g.setAttribute("class", "hex-cell");
+                    g.dataset.coord = coord;
+
+                    const poly = document.createElementNS(ns, "polygon");
+                    poly.setAttribute("class", "hex-poly");
+                    poly.setAttribute("points", hexPoints(cx, cy, R));
+                    poly.setAttribute("fill", "#ffffff");
+
+                    const iconGroup = document.createElementNS(ns, "g");
+
+                    const label = document.createElementNS(ns, "text");
+                    label.setAttribute("class", "hex-coord");
+                    label.setAttribute("x", cx.toFixed(1));
+                    label.setAttribute("y", (cy + 14).toFixed(1));
+                    label.textContent = `${x}, ${y}`;
+
+                    const dot = document.createElementNS(ns, "circle");
+                    dot.setAttribute("class", "hex-note-dot");
+                    dot.setAttribute("cx", (cx + R * 0.45).toFixed(1));
+                    dot.setAttribute("cy", (cy - R * 0.45).toFixed(1));
+                    dot.setAttribute("r", "3.5");
+                    dot.style.display = "none";
+
+                    g.append(poly, iconGroup, label, dot);
+                    g.addEventListener("click", () => {
+                        if (didDrag) return;
+                        selectHex(coord);
+                    });
+
+                    frag.appendChild(g);
+                    cellNodes.set(coord, { group: g, poly, iconGroup, dot });
+                }
+            }
+            layer.appendChild(frag);
+        }
+
+        function selectHex(coord) {
+            if (!cellNodes.has(coord)) return;
+            if (selectedCoord && cellNodes.has(selectedCoord)) {
+                cellNodes.get(selectedCoord).group.classList.remove("selected");
+            }
+            selectedCoord = coord;
+            cellNodes.get(coord).group.classList.add("selected");
+
+            const data = tileData.get(coord) || { terrain: "Unexplored", notes: "" };
+            headingEl.textContent = `Hex (${coord.replace(",", ", ")})`;
+            terrainEl.disabled = false;
+            notesEl.disabled = false;
+            saveBtn.disabled = false;
+            terrainEl.value = data.terrain in TERRAINS ? data.terrain : "Unexplored";
+            notesEl.value = data.notes || "";
+            hintEl.textContent = (TERRAINS[terrainEl.value] || TERRAINS.Unexplored).hint;
+        }
+
+        function focusArea(cx, cy, viewWidth = 900) {
+            const aspect = viewport.clientWidth / Math.max(viewport.clientHeight, 1);
+            vb.w = viewWidth;
+            vb.h = viewWidth / aspect;
+            vb.x = cx - vb.w / 2;
+            vb.y = cy - vb.h / 2;
+            applyViewBox();
+        }
+
+        function focusBeggarstown() {
+            const { cx, cy } = hexCenter(19, 38);
+            focusArea(cx, cy, 950);
+        }
+
+        function fitAll() {
+            vb = { x: 0, y: 0, w: MAP_W, h: MAP_H };
+            applyViewBox();
+        }
+
+        function zoomBy(factor) {
+            const cx = vb.x + vb.w / 2;
+            const cy = vb.y + vb.h / 2;
+            vb.w = Math.max(250, Math.min(MAP_W * 1.4, vb.w * factor));
+            vb.h = Math.max(200, Math.min(MAP_H * 1.4, vb.h * factor));
+            vb.x = cx - vb.w / 2;
+            vb.y = cy - vb.h / 2;
+            applyViewBox();
+        }
+
+        // Drag to pan
+        let isDragging = false;
+        let didDrag = false;
+        let dragStart = { x: 0, y: 0, vbx: 0, vby: 0 };
+
+        viewport.addEventListener("mousedown", (e) => {
+            isDragging = true;
+            didDrag = false;
+            dragStart = { x: e.clientX, y: e.clientY, vbx: vb.x, vby: vb.y };
+            viewport.classList.add("dragging");
+        });
+
+        window.addEventListener("mousemove", (e) => {
+            if (!isDragging) return;
+            const dxPx = e.clientX - dragStart.x;
+            const dyPx = e.clientY - dragStart.y;
+            if (Math.abs(dxPx) > 4 || Math.abs(dyPx) > 4) didDrag = true;
+            const scaleX = vb.w / viewport.clientWidth;
+            const scaleY = vb.h / viewport.clientHeight;
+            vb.x = dragStart.vbx - dxPx * scaleX;
+            vb.y = dragStart.vby - dyPx * scaleY;
+            applyViewBox();
+        });
+
+        window.addEventListener("mouseup", () => {
+            isDragging = false;
+            viewport.classList.remove("dragging");
+        });
+
+        viewport.addEventListener("wheel", (e) => {
+            e.preventDefault();
+            zoomBy(e.deltaY > 0 ? 1.15 : 0.87);
+        }, { passive: false });
+
+        terrainEl.addEventListener("change", () => {
+            hintEl.textContent = (TERRAINS[terrainEl.value] || TERRAINS.Unexplored).hint;
+        });
+
+        saveBtn.addEventListener("click", async () => {
+            if (!selectedCoord) return;
+            const [x, y] = selectedCoord.split(",").map(Number);
+            const payload = { terrain: terrainEl.value, notes: notesEl.value.trim() };
+
+            saveBtn.disabled = true;
+            statusEl.textContent = `Saving Hex (${x}, ${y})...`;
+            try {
+                const res = await fetch(`${API_BASE}/${x}/${y}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const saved = await res.json();
+                tileData.set(selectedCoord, saved);
+                renderHex(selectedCoord);
+                statusEl.textContent = `Saved Hex (${x}, ${y}) to Pi database.`;
+            } catch (err) {
+                console.error(err);
+                statusEl.textContent = "Error saving tile. Check Pi connection.";
+            } finally {
+                saveBtn.disabled = false;
+            }
+        });
+
+        document.getElementById("zoom-in").addEventListener("click", () => zoomBy(0.8));
+        document.getElementById("zoom-out").addEventListener("click", () => zoomBy(1.25));
+        document.getElementById("focus-start").addEventListener("click", focusBeggarstown);
+        document.getElementById("fit-all").addEventListener("click", fitAll);
+        document.getElementById("jump-btn").addEventListener("click", () => {
+            const raw = document.getElementById("jump-coord").value.trim();
+            const m = raw.match(/^(\d+)\s*,\s*(\d+)$/);
+            if (!m) return;
+            const coord = `${Number(m[1])},${Number(m[2])}`;
+            if (!cellNodes.has(coord)) return;
+            const { cx, cy } = hexCenter(Number(m[1]), Number(m[2]));
+            focusArea(cx, cy, 650);
+            selectHex(coord);
+        });
+
+        function buildLegend() {
+            for (const [key, info] of Object.entries(TERRAINS)) {
+                const item = document.createElement("div");
+                item.className = "legend-item";
+                const sw = document.createElement("span");
+                sw.className = "legend-swatch";
+                sw.style.background = info.fill;
+                const txt = document.createElement("span");
+                txt.textContent = info.label;
+                item.append(sw, txt);
+                legendEl.appendChild(item);
+            }
+        }
+
+        async function init() {
+            buildGrid();
+            buildLegend();
+            focusBeggarstown();
+
+            try {
+                const res = await fetch(API_BASE);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const rows = await res.json();
+                for (const row of rows) {
+                    tileData.set(row.coord, row);
+                    renderHex(row.coord);
+                }
+                statusEl.textContent = `Loaded ${rows.length} charted tiles from Raspberry Pi.`;
+                selectHex("19,40");
+            } catch (err) {
+                console.error(err);
+                statusEl.textContent = "Failed to load tiles from Raspberry Pi.";
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
