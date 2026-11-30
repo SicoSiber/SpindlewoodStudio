@@ -64,6 +64,11 @@
                 <textarea id="notes-input" class="field-textarea" placeholder="Add landmarks, dangers, factions, or discoveries..." disabled></textarea>
             </div>
 
+            <label class="checkbox-row" for="loot-checkbox">
+                <input type="checkbox" id="loot-checkbox" disabled />
+                <span>Potential Loot</span>
+            </label>
+
             <button type="button" class="btn-primary" id="save-btn" disabled>Save Tile to Database</button>
             <div class="save-status" id="save-status">Loading map data...</div>
 
@@ -101,6 +106,7 @@
         const terrainEl = document.getElementById("terrain-select");
         const hintEl = document.getElementById("travel-hint");
         const notesEl = document.getElementById("notes-input");
+        const lootEl = document.getElementById("loot-checkbox");
         const saveBtn = document.getElementById("save-btn");
         const statusEl = document.getElementById("save-status");
         const legendEl = document.getElementById("legend-grid");
@@ -209,9 +215,8 @@
                 node.iconGroup.appendChild(createTerrainIcon(data.terrain, cx, cy));
             }
             const hasNotes = Boolean(data.notes && data.notes.trim());
-            node.group.classList.toggle("has-notes", hasNotes);
             node.dot.style.display = hasNotes ? "block" : "none";
-            if (hasNotes) layer.appendChild(node.group);
+            node.lootRing.style.display = data.potential_loot ? "block" : "none";
         }
 
         function buildGrid() {
@@ -232,6 +237,11 @@
                     poly.setAttribute("points", hexPoints(cx, cy, R));
                     poly.setAttribute("fill", "#ffffff");
 
+                    const lootRing = document.createElementNS(ns, "polygon");
+                    lootRing.setAttribute("class", "hex-loot-ring");
+                    lootRing.setAttribute("points", hexPoints(cx, cy, R - 2.5));
+                    lootRing.style.display = "none";
+
                     const iconGroup = document.createElementNS(ns, "g");
 
                     const label = document.createElementNS(ns, "text");
@@ -247,14 +257,14 @@
                     dot.setAttribute("r", "3.5");
                     dot.style.display = "none";
 
-                    g.append(poly, iconGroup, label, dot);
+                    g.append(poly, lootRing, iconGroup, label, dot);
                     g.addEventListener("click", () => {
                         if (didDrag) return;
                         selectHex(coord);
                     });
 
                     frag.appendChild(g);
-                    cellNodes.set(coord, { group: g, poly, iconGroup, dot });
+                    cellNodes.set(coord, { group: g, poly, lootRing, iconGroup, dot });
                 }
             }
             layer.appendChild(frag);
@@ -270,13 +280,15 @@
             selectedNode.group.classList.add("selected");
             layer.appendChild(selectedNode.group);
 
-            const data = tileData.get(coord) || { terrain: "Unexplored", notes: "" };
+            const data = tileData.get(coord) || { terrain: "Unexplored", notes: "", potential_loot: false };
             headingEl.textContent = `Hex (${coord.replace(",", ", ")})`;
             terrainEl.disabled = false;
             notesEl.disabled = false;
+            lootEl.disabled = false;
             saveBtn.disabled = false;
             terrainEl.value = data.terrain in TERRAINS ? data.terrain : "Unexplored";
             notesEl.value = data.notes || "";
+            lootEl.checked = Boolean(data.potential_loot);
             hintEl.textContent = (TERRAINS[terrainEl.value] || TERRAINS.Unexplored).hint;
         }
 
@@ -411,7 +423,11 @@
         saveBtn.addEventListener("click", async () => {
             if (!selectedCoord) return;
             const [x, y] = selectedCoord.split(",").map(Number);
-            const payload = { terrain: terrainEl.value, notes: notesEl.value.trim() };
+            const payload = {
+                terrain: terrainEl.value,
+                notes: notesEl.value.trim(),
+                potential_loot: lootEl.checked
+            };
 
             saveBtn.disabled = true;
             statusEl.textContent = `Saving Hex (${x}, ${y})...`;

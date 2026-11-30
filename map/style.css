@@ -193,9 +193,11 @@ main {
     transition: opacity 0.1s ease;
 }
 
-.hex-cell.has-notes .hex-poly {
+.hex-loot-ring {
+    fill: none;
     stroke: #eab308;
-    stroke-width: 2.5;
+    stroke-width: 3;
+    pointer-events: none;
 }
 
 .hex-cell:hover .hex-poly {
@@ -275,6 +277,23 @@ main {
 .field-textarea {
     min-height: 130px;
     resize: vertical;
+}
+
+.checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--text-ink);
+    cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #ca8a04;
+    cursor: pointer;
 }
 
 .travel-hint {
