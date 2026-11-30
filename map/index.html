@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Wildemark Map | Apotheosis</title>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
     <header>
@@ -12,6 +12,7 @@
             <div class="brand-titles">
                 <h1>Wildemark Map</h1>
             </div>
+            <div class="map-status" id="save-status">Loading map data...</div>
         </div>
     </header>
 
@@ -24,50 +25,51 @@
             </div>
         </section>
 
-        <aside class="inspector-card" aria-label="Selected Tile Inspector">
-            <h2 class="inspector-title" id="tile-heading">Select a Hex</h2>
+        <div class="modal-backdrop" id="tile-modal" hidden>
+            <aside class="inspector-card" role="dialog" aria-modal="true" aria-labelledby="tile-heading">
+                <div class="inspector-header">
+                    <h2 class="inspector-title" id="tile-heading">Hex</h2>
+                    <button type="button" class="close-btn" id="close-modal" aria-label="Close popup">&times;</button>
+                </div>
 
-            <div class="field-group">
-                <label for="terrain-select">Terrain Type</label>
-                <select id="terrain-select" class="field-select" disabled>
-                    <option value="Unexplored">Unexplored (Blank)</option>
-                    <option value="Plains">Plains / Easy (1 hr)</option>
-                    <option value="Forest">Forest / Medium (2 hrs)</option>
-                    <option value="Hills">Hills / Medium (2 hrs)</option>
-                    <option value="Mountain">Mountain / Hard (4 hrs)</option>
-                    <option value="Swamp">Swamp / Hard (4 hrs)</option>
-                    <option value="Water">Water</option>
-                    <option value="Sanctuary">Sanctuary / Settlement</option>
-                    <option value="Ruins">Ruins / Landmark</option>
-                </select>
-            </div>
+                <div class="field-group">
+                    <label for="terrain-select">Terrain Type</label>
+                    <select id="terrain-select" class="field-select">
+                        <option value="Unexplored">Unexplored (Blank)</option>
+                        <option value="Plains">Plains / Easy (1 hr)</option>
+                        <option value="Forest">Forest / Medium (2 hrs)</option>
+                        <option value="Hills">Hills / Medium (2 hrs)</option>
+                        <option value="Mountain">Mountain / Hard (4 hrs)</option>
+                        <option value="Swamp">Swamp / Hard (4 hrs)</option>
+                        <option value="Water">Water</option>
+                        <option value="Sanctuary">Sanctuary / Settlement</option>
+                        <option value="Ruins">Ruins / Landmark</option>
+                    </select>
+                </div>
 
-            <div class="travel-hint" id="travel-hint">
-                Click any hex tile on the map to view or update its terrain and community notes.
-            </div>
+                <div class="travel-hint" id="travel-hint"></div>
 
-            <div class="field-group">
-                <label for="notes-input">Community Notes</label>
-                <textarea id="notes-input" class="field-textarea" placeholder="Add landmarks, dangers, factions, or discoveries..." disabled></textarea>
-            </div>
+                <div class="field-group">
+                    <label for="notes-input">Community Notes</label>
+                    <textarea id="notes-input" class="field-textarea" placeholder="Add landmarks, dangers, factions, or discoveries..."></textarea>
+                </div>
 
-            <div class="checkbox-group">
-                <label class="checkbox-row" for="loot-checkbox">
-                    <input type="checkbox" id="loot-checkbox" disabled />
-                    <span>Potential Loot</span>
-                </label>
+                <div class="checkbox-group">
+                    <label class="checkbox-row" for="loot-checkbox">
+                        <input type="checkbox" id="loot-checkbox" />
+                        <span>Potential Loot</span>
+                    </label>
 
-                <label class="checkbox-row" for="warning-checkbox">
-                    <input type="checkbox" id="warning-checkbox" disabled />
-                    <span>Warning</span>
-                </label>
-            </div>
+                    <label class="checkbox-row" for="warning-checkbox">
+                        <input type="checkbox" id="warning-checkbox" />
+                        <span>Warning</span>
+                    </label>
+                </div>
 
-            <button type="button" class="btn-primary" id="save-btn" disabled>Save Tile to Database</button>
-            <div class="save-status" id="save-status">Loading map data...</div>
-
-            <div class="legend-grid" id="legend-grid"></div>
-        </aside>
+                <button type="button" class="btn-primary" id="save-btn">Save Tile to Database</button>
+                <div class="save-status" id="modal-status"></div>
+            </aside>
+        </div>
     </main>
 
     <script>
@@ -96,6 +98,8 @@
         const svg = document.getElementById("hex-svg");
         const layer = document.getElementById("hex-layer");
         const viewport = document.getElementById("map-viewport");
+        const modalEl = document.getElementById("tile-modal");
+        const closeModalBtn = document.getElementById("close-modal");
         const headingEl = document.getElementById("tile-heading");
         const terrainEl = document.getElementById("terrain-select");
         const hintEl = document.getElementById("travel-hint");
@@ -104,7 +108,7 @@
         const warningEl = document.getElementById("warning-checkbox");
         const saveBtn = document.getElementById("save-btn");
         const statusEl = document.getElementById("save-status");
-        const legendEl = document.getElementById("legend-grid");
+        const modalStatusEl = document.getElementById("modal-status");
 
         const tileData = new Map(); // "x,y" -> { coord, x, y, terrain, notes }
         const cellNodes = new Map(); // "x,y" -> { group, poly, iconGroup, dot }
@@ -284,17 +288,30 @@
 
             const data = tileData.get(coord) || { terrain: "Unexplored", notes: "", potential_loot: false, warning: false };
             headingEl.textContent = `Hex (${coord.replace(",", ", ")})`;
-            terrainEl.disabled = false;
-            notesEl.disabled = false;
-            lootEl.disabled = false;
-            warningEl.disabled = false;
-            saveBtn.disabled = false;
             terrainEl.value = data.terrain in TERRAINS ? data.terrain : "Unexplored";
             notesEl.value = data.notes || "";
             lootEl.checked = Boolean(data.potential_loot);
             warningEl.checked = Boolean(data.warning);
             hintEl.textContent = (TERRAINS[terrainEl.value] || TERRAINS.Unexplored).hint;
+            modalStatusEl.textContent = "";
+            modalEl.hidden = false;
         }
+
+        function closeModal() {
+            modalEl.hidden = true;
+            if (selectedCoord && cellNodes.has(selectedCoord)) {
+                cellNodes.get(selectedCoord).group.classList.remove("selected");
+            }
+            selectedCoord = null;
+        }
+
+        closeModalBtn.addEventListener("click", closeModal);
+        modalEl.addEventListener("click", (e) => {
+            if (e.target === modalEl) closeModal();
+        });
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && !modalEl.hidden) closeModal();
+        });
 
         function focusArea(cx, cy, viewWidth = 900) {
             const aspect = viewport.clientWidth / Math.max(viewport.clientHeight, 1);
@@ -435,7 +452,7 @@
             };
 
             saveBtn.disabled = true;
-            statusEl.textContent = `Saving Hex (${x}, ${y})...`;
+            modalStatusEl.textContent = `Saving Hex (${x}, ${y})...`;
             try {
                 const res = await fetch(`${API_BASE}/${x}/${y}`, {
                     method: "PUT",
@@ -446,34 +463,17 @@
                 const saved = await res.json();
                 tileData.set(selectedCoord, saved);
                 renderHex(selectedCoord);
-                statusEl.textContent = `Saved Hex (${x}, ${y}).`;
+                modalStatusEl.textContent = `Saved Hex (${x}, ${y}).`;
             } catch (err) {
                 console.error(err);
-                statusEl.textContent = "Error saving tile.";
+                modalStatusEl.textContent = "Error saving tile.";
             } finally {
                 saveBtn.disabled = false;
             }
         });
 
-        document.querySelectorAll(".toolbar-group").forEach(() => {});
-
-        function buildLegend() {
-            for (const [key, info] of Object.entries(TERRAINS)) {
-                const item = document.createElement("div");
-                item.className = "legend-item";
-                const sw = document.createElement("span");
-                sw.className = "legend-swatch";
-                sw.style.background = info.fill;
-                const txt = document.createElement("span");
-                txt.textContent = info.label;
-                item.append(sw, txt);
-                legendEl.appendChild(item);
-            }
-        }
-
         async function init() {
             buildGrid();
-            buildLegend();
             focusBeggarstown();
 
             try {
@@ -484,8 +484,7 @@
                     tileData.set(row.coord, row);
                     renderHex(row.coord);
                 }
-                statusEl.textContent = `Loaded ${rows.length} charted tiles.`;
-                selectHex("19,40");
+                statusEl.textContent = `${rows.length} charted tiles`;
             } catch (err) {
                 console.error(err);
                 statusEl.textContent = "Failed to load map data.";
