@@ -170,6 +170,7 @@ main {
     overflow: hidden;
     cursor: grab;
     user-select: none;
+    touch-action: none;
 }
 
 .map-viewport.dragging {
@@ -192,14 +193,19 @@ main {
     transition: opacity 0.1s ease;
 }
 
+.hex-cell.has-notes .hex-poly {
+    stroke: #eab308;
+    stroke-width: 2.5;
+}
+
 .hex-cell:hover .hex-poly {
     stroke: var(--heading-maroon);
-    stroke-width: 2;
+    stroke-width: 2.2;
 }
 
 .hex-cell.selected .hex-poly {
     stroke: var(--heading-maroon);
-    stroke-width: 3;
+    stroke-width: 3.2;
 }
 
 .hex-coord {
@@ -319,14 +325,35 @@ footer {
 }
 
 @media (max-width: 920px) {
+    header {
+        margin: 0.75rem auto;
+        padding: 0 0.85rem;
+    }
+    .brand-titles h1 {
+        font-size: 1.65rem;
+    }
     main {
         grid-template-columns: 1fr;
+        padding: 0 0.85rem;
+        margin-bottom: 1.5rem;
     }
     .inspector-card {
         position: static;
     }
     .map-viewport {
-        height: 58vh;
-        min-height: 380px;
+        height: 55vh;
+        min-height: 320px;
+    }
+    .btn-secondary,
+    .btn-primary {
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .field-select,
+    .field-textarea,
+    .jump-input {
+        font-size: 16px;
     }
 }

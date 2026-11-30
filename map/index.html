@@ -13,10 +13,6 @@
                 <h1>Wildemark Map</h1>
                 <p>Hexcrawl atlas of Wildemark (1 hex = 1 league / ~3 miles). Click any tile to edit terrain and community notes.</p>
             </div>
-            <div class="header-actions">
-                <a href="/apotheosis" class="btn-secondary">Apotheosis Tracker</a>
-                <a href="/items" class="btn-secondary">Magic Items</a>
-            </div>
         </div>
     </header>
 
@@ -69,15 +65,11 @@
             </div>
 
             <button type="button" class="btn-primary" id="save-btn" disabled>Save Tile to Database</button>
-            <div class="save-status" id="save-status">Loading map data from Raspberry Pi...</div>
+            <div class="save-status" id="save-status">Loading map data...</div>
 
             <div class="legend-grid" id="legend-grid"></div>
         </aside>
     </main>
-
-    <footer>
-        Wildemark hex data stored live on Raspberry Pi SQLite.
-    </footer>
 
     <script>
         const API_BASE = "https://pi.sicosiber.com/api/hexes";
@@ -216,7 +208,10 @@
                 const { cx, cy } = hexCenter(x, y);
                 node.iconGroup.appendChild(createTerrainIcon(data.terrain, cx, cy));
             }
-            node.dot.style.display = data.notes && data.notes.trim() ? "block" : "none";
+            const hasNotes = Boolean(data.notes && data.notes.trim());
+            node.group.classList.toggle("has-notes", hasNotes);
+            node.dot.style.display = hasNotes ? "block" : "none";
+            if (hasNotes) layer.appendChild(node.group);
         }
 
         function buildGrid() {
@@ -271,7 +266,9 @@
                 cellNodes.get(selectedCoord).group.classList.remove("selected");
             }
             selectedCoord = coord;
-            cellNodes.get(coord).group.classList.add("selected");
+            const selectedNode = cellNodes.get(coord);
+            selectedNode.group.classList.add("selected");
+            layer.appendChild(selectedNode.group);
 
             const data = tileData.get(coord) || { terrain: "Unexplored", notes: "" };
             headingEl.textContent = `Hex (${coord.replace(",", ", ")})`;
@@ -346,6 +343,67 @@
             zoomBy(e.deltaY > 0 ? 1.15 : 0.87);
         }, { passive: false });
 
+        // Touch pan & pinch-to-zoom for mobile
+        let touchMode = null;
+        let touchStart = null;
+        let pinchStart = null;
+
+        function touchDist(t1, t2) {
+            return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        }
+
+        viewport.addEventListener("touchstart", (e) => {
+            if (e.touches.length === 1) {
+                touchMode = "pan";
+                didDrag = false;
+                touchStart = {
+                    x: e.touches[0].clientX,
+                    y: e.touches[0].clientY,
+                    vbx: vb.x,
+                    vby: vb.y
+                };
+            } else if (e.touches.length === 2) {
+                touchMode = "pinch";
+                didDrag = true;
+                pinchStart = {
+                    dist: touchDist(e.touches[0], e.touches[1]),
+                    w: vb.w,
+                    h: vb.h,
+                    cx: vb.x + vb.w / 2,
+                    cy: vb.y + vb.h / 2
+                };
+            }
+        }, { passive: true });
+
+        viewport.addEventListener("touchmove", (e) => {
+            if (touchMode === "pan" && e.touches.length === 1 && touchStart) {
+                e.preventDefault();
+                const dxPx = e.touches[0].clientX - touchStart.x;
+                const dyPx = e.touches[0].clientY - touchStart.y;
+                if (Math.abs(dxPx) > 6 || Math.abs(dyPx) > 6) didDrag = true;
+                const scaleX = vb.w / Math.max(viewport.clientWidth, 1);
+                const scaleY = vb.h / Math.max(viewport.clientHeight, 1);
+                vb.x = touchStart.vbx - dxPx * scaleX;
+                vb.y = touchStart.vby - dyPx * scaleY;
+                applyViewBox();
+            } else if (touchMode === "pinch" && e.touches.length === 2 && pinchStart) {
+                e.preventDefault();
+                const dist = touchDist(e.touches[0], e.touches[1]);
+                if (dist > 0) {
+                    const scale = pinchStart.dist / dist;
+                    vb.w = Math.max(250, Math.min(MAP_W * 1.4, pinchStart.w * scale));
+                    vb.h = Math.max(200, Math.min(MAP_H * 1.4, pinchStart.h * scale));
+                    vb.x = pinchStart.cx - vb.w / 2;
+                    vb.y = pinchStart.cy - vb.h / 2;
+                    applyViewBox();
+                }
+            }
+        }, { passive: false });
+
+        viewport.addEventListener("touchend", () => {
+            touchMode = null;
+        });
+
         terrainEl.addEventListener("change", () => {
             hintEl.textContent = (TERRAINS[terrainEl.value] || TERRAINS.Unexplored).hint;
         });
@@ -367,10 +425,10 @@
                 const saved = await res.json();
                 tileData.set(selectedCoord, saved);
                 renderHex(selectedCoord);
-                statusEl.textContent = `Saved Hex (${x}, ${y}) to Pi database.`;
+                statusEl.textContent = `Saved Hex (${x}, ${y}).`;
             } catch (err) {
                 console.error(err);
-                statusEl.textContent = "Error saving tile. Check Pi connection.";
+                statusEl.textContent = "Error saving tile.";
             } finally {
                 saveBtn.disabled = false;
             }
@@ -418,11 +476,11 @@
                     tileData.set(row.coord, row);
                     renderHex(row.coord);
                 }
-                statusEl.textContent = `Loaded ${rows.length} charted tiles from Raspberry Pi.`;
+                statusEl.textContent = `Loaded ${rows.length} charted tiles.`;
                 selectHex("19,40");
             } catch (err) {
                 console.error(err);
-                statusEl.textContent = "Failed to load tiles from Raspberry Pi.";
+                statusEl.textContent = "Failed to load map data.";
             }
         }
 
