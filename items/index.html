@@ -181,10 +181,14 @@
                 const crafting = document.createElement("div");
                 crafting.className = "item-crafting";
                 const recipeText = item.crafting_recipe || "?";
-                const specialText = item.special_materials ?? "?";
+                const specialCount = item.special_materials ?? "?";
+                const specialType = item.special_material_type || "?";
+                const specialDisplay = specialCount === "0"
+                    ? "0 (None)"
+                    : `${specialCount} (${specialType})`;
                 crafting.innerHTML =
-                    `<div><strong>Crafting:</strong> ${recipeText}</div>` +
-                    `<div><strong>Special Materials:</strong> ${specialText}</div>`;
+                    `<div><strong>Basic Recipe:</strong> ${recipeText}</div>` +
+                    `<div><strong>Special Materials:</strong> ${specialDisplay}</div>`;
 
                 const desc = document.createElement("div");
                 desc.className = "item-desc";
