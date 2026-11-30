@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Wildemark Map | Apotheosis</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
     <header>
@@ -69,6 +69,11 @@
                 <span>Potential Loot</span>
             </label>
 
+            <label class="checkbox-row" for="warning-checkbox">
+                <input type="checkbox" id="warning-checkbox" disabled />
+                <span>Warning</span>
+            </label>
+
             <button type="button" class="btn-primary" id="save-btn" disabled>Save Tile to Database</button>
             <div class="save-status" id="save-status">Loading map data...</div>
 
@@ -107,6 +112,7 @@
         const hintEl = document.getElementById("travel-hint");
         const notesEl = document.getElementById("notes-input");
         const lootEl = document.getElementById("loot-checkbox");
+        const warningEl = document.getElementById("warning-checkbox");
         const saveBtn = document.getElementById("save-btn");
         const statusEl = document.getElementById("save-status");
         const legendEl = document.getElementById("legend-grid");
@@ -217,6 +223,8 @@
             const hasNotes = Boolean(data.notes && data.notes.trim());
             node.dot.style.display = hasNotes ? "block" : "none";
             node.lootRing.style.display = data.potential_loot ? "block" : "none";
+            node.warningRing.style.display = data.warning ? "block" : "none";
+            if (data.warning) layer.appendChild(node.group);
         }
 
         function buildGrid() {
@@ -236,6 +244,11 @@
                     poly.setAttribute("class", "hex-poly");
                     poly.setAttribute("points", hexPoints(cx, cy, R));
                     poly.setAttribute("fill", "#ffffff");
+
+                    const warningRing = document.createElementNS(ns, "polygon");
+                    warningRing.setAttribute("class", "hex-warning-ring");
+                    warningRing.setAttribute("points", hexPoints(cx, cy, R + 1.5));
+                    warningRing.style.display = "none";
 
                     const lootRing = document.createElementNS(ns, "polygon");
                     lootRing.setAttribute("class", "hex-loot-ring");
@@ -257,14 +270,14 @@
                     dot.setAttribute("r", "3.5");
                     dot.style.display = "none";
 
-                    g.append(poly, lootRing, iconGroup, label, dot);
+                    g.append(poly, lootRing, warningRing, iconGroup, label, dot);
                     g.addEventListener("click", () => {
                         if (didDrag) return;
                         selectHex(coord);
                     });
 
                     frag.appendChild(g);
-                    cellNodes.set(coord, { group: g, poly, lootRing, iconGroup, dot });
+                    cellNodes.set(coord, { group: g, poly, lootRing, warningRing, iconGroup, dot });
                 }
             }
             layer.appendChild(frag);
@@ -280,15 +293,17 @@
             selectedNode.group.classList.add("selected");
             layer.appendChild(selectedNode.group);
 
-            const data = tileData.get(coord) || { terrain: "Unexplored", notes: "", potential_loot: false };
+            const data = tileData.get(coord) || { terrain: "Unexplored", notes: "", potential_loot: false, warning: false };
             headingEl.textContent = `Hex (${coord.replace(",", ", ")})`;
             terrainEl.disabled = false;
             notesEl.disabled = false;
             lootEl.disabled = false;
+            warningEl.disabled = false;
             saveBtn.disabled = false;
             terrainEl.value = data.terrain in TERRAINS ? data.terrain : "Unexplored";
             notesEl.value = data.notes || "";
             lootEl.checked = Boolean(data.potential_loot);
+            warningEl.checked = Boolean(data.warning);
             hintEl.textContent = (TERRAINS[terrainEl.value] || TERRAINS.Unexplored).hint;
         }
 
@@ -426,7 +441,8 @@
             const payload = {
                 terrain: terrainEl.value,
                 notes: notesEl.value.trim(),
-                potential_loot: lootEl.checked
+                potential_loot: lootEl.checked,
+                warning: warningEl.checked
             };
 
             saveBtn.disabled = true;

@@ -200,6 +200,13 @@ main {
     pointer-events: none;
 }
 
+.hex-warning-ring {
+    fill: none;
+    stroke: #dc2626;
+    stroke-width: 3;
+    pointer-events: none;
+}
+
 .hex-cell:hover .hex-poly {
     stroke: var(--heading-maroon);
     stroke-width: 2.2;
