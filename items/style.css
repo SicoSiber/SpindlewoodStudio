@@ -302,21 +302,20 @@ main {
     gap: 0.5rem;
 }
 
-.ruleset-tag {
-    font-style: normal;
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 0.1rem 0.4rem;
-    border-radius: 3px;
-    border: 1px solid var(--border-ink);
+.item-crafting {
     background: var(--card-parchment-inner);
-    color: var(--text-muted);
-    white-space: nowrap;
+    border: 1px solid var(--border-ink);
+    border-radius: 4px;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.85rem;
+    color: var(--text-ink);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
 }
 
-.ruleset-tag.ruleset-2024 {
+.item-crafting strong {
     color: var(--heading-maroon);
-    border-color: var(--border-dark);
 }
 
 .item-desc {

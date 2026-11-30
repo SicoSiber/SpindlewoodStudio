@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>2024 D&amp;D Magic Items | Sicosiber</title>
+    <title>D&amp;D Magic Items | Sicosiber</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
         <div class="header-container">
             <div class="brand-titles">
                 <h1>D&amp;D Magic Item Compendium</h1>
-                <p>5e &amp; 2024 SRD magic items (2024 overrides 5e) from Raspberry Pi SQLite.</p>
+                <p>5e &amp; 2024 SRD magic items with Apotheosis crafting materials.</p>
             </div>
             <div class="header-actions">
                 <a href="/apotheosis" class="btn-secondary">Apotheosis Tracker</a>
@@ -25,8 +25,6 @@
 
     <main>
         <section class="controls-card" aria-label="Filter items">
-            <div class="rarity-tabs" id="rarity-tabs"></div>
-
             <div class="filter-row">
                 <input
                     id="search-input"
@@ -35,18 +33,31 @@
                     placeholder="Search item name or description..."
                     autocomplete="off"
                 />
-                <select id="ruleset-select" class="filter-select" aria-label="Filter by ruleset">
-                    <option value="all">All Rulesets</option>
-                    <option value="2024">2024 SRD</option>
-                    <option value="2014">5e (2014 Only)</option>
+                <select id="rarity-select" class="filter-select" aria-label="Filter by rarity">
+                    <option value="all">All Rarities</option>
+                    <option value="common">Common</option>
+                    <option value="uncommon">Uncommon</option>
+                    <option value="rare">Rare</option>
+                    <option value="very-rare">Very Rare</option>
+                    <option value="legendary">Legendary</option>
+                    <option value="artifact">Artifact</option>
+                    <option value="varies">Varies</option>
                 </select>
                 <select id="category-select" class="filter-select" aria-label="Filter by category">
                     <option value="all">All Categories</option>
                 </select>
-                <select id="attunement-select" class="filter-select" aria-label="Filter by attunement">
-                    <option value="all">Any Attunement</option>
-                    <option value="yes">Requires Attunement</option>
-                    <option value="no">No Attunement</option>
+                <select id="material-select" class="filter-select" aria-label="Filter by material type">
+                    <option value="all">All Material Types</option>
+                    <option value="Metal">Metal</option>
+                    <option value="Precious Metal">Precious Metal</option>
+                    <option value="Wood">Wood</option>
+                    <option value="Herb">Herb</option>
+                    <option value="Hide">Hide</option>
+                    <option value="Bone">Bone</option>
+                    <option value="Fluid">Fluid</option>
+                    <option value="Gem">Gem</option>
+                    <option value="Essence">Essence</option>
+                    <option value="?">Unknown (?)</option>
                 </select>
             </div>
         </section>
@@ -64,29 +75,17 @@
     </footer>
 
     <script>
-        const RARITIES = [
-            { key: "all", label: "All" },
-            { key: "common", label: "Common" },
-            { key: "uncommon", label: "Uncommon" },
-            { key: "rare", label: "Rare" },
-            { key: "very-rare", label: "Very Rare" },
-            { key: "legendary", label: "Legendary" },
-            { key: "artifact", label: "Artifact" },
-            { key: "varies", label: "Varies" }
-        ];
+        const PI_API_URL = "https://pi.sicosiber.com/api/magic-items";
 
         let allItems = [];
-        let activeRarity = "all";
 
-        const PI_API_URL = "https://pi.sicosiber.com/api/magic-items";
-        const tabsEl = document.getElementById("rarity-tabs");
         const gridEl = document.getElementById("items-grid");
         const countEl = document.getElementById("results-count");
         const sourceEl = document.getElementById("source-status");
         const searchEl = document.getElementById("search-input");
-        const rulesetEl = document.getElementById("ruleset-select");
+        const rarityEl = document.getElementById("rarity-select");
         const categoryEl = document.getElementById("category-select");
-        const attunementEl = document.getElementById("attunement-select");
+        const materialEl = document.getElementById("material-select");
 
         function matchesRarity(itemRarity, key) {
             if (key === "all") return true;
@@ -113,23 +112,6 @@
             return "varies";
         }
 
-        function renderTabs() {
-            tabsEl.innerHTML = "";
-            for (const tier of RARITIES) {
-                const count = allItems.filter((item) => matchesRarity(item.rarity, tier.key)).length;
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "rarity-tab" + (activeRarity === tier.key ? " active" : "");
-                btn.innerHTML = `${tier.label} <span class="count">(${count})</span>`;
-                btn.addEventListener("click", () => {
-                    activeRarity = tier.key;
-                    renderTabs();
-                    renderItems();
-                });
-                tabsEl.appendChild(btn);
-            }
-        }
-
         function populateCategories() {
             const categories = [...new Set(allItems.map((i) => i.category).filter(Boolean))].sort();
             for (const cat of categories) {
@@ -142,18 +124,21 @@
 
         function renderItems() {
             const q = searchEl.value.trim().toLowerCase();
-            const rs = rulesetEl.value;
+            const rar = rarityEl.value;
             const cat = categoryEl.value;
-            const att = attunementEl.value;
+            const mat = materialEl.value;
 
             const filtered = allItems.filter((item) => {
-                if (!matchesRarity(item.rarity, activeRarity)) return false;
-                if (rs !== "all" && (item.ruleset || "2024") !== rs) return false;
+                if (!matchesRarity(item.rarity, rar)) return false;
                 if (cat !== "all" && item.category !== cat) return false;
-                if (att === "yes" && !item.attunement) return false;
-                if (att === "no" && item.attunement) return false;
+                const mats = item.material_types || ["?"];
+                if (mat !== "all" && !mats.includes(mat)) return false;
                 if (q) {
-                    const haystack = (item.name + " " + item.desc.join(" ")).toLowerCase();
+                    const haystack = (
+                        item.name + " " +
+                        (item.crafting_recipe || "") + " " +
+                        item.desc.join(" ")
+                    ).toLowerCase();
                     if (!haystack.includes(q)) return false;
                 }
                 return true;
@@ -173,7 +158,6 @@
             const frag = document.createDocumentFragment();
             for (const item of filtered) {
                 const rClass = primaryRarityClass(item.rarity);
-                const ruleset = item.ruleset || "2024";
                 const card = document.createElement("article");
                 card.className = `item-card rarity-${rClass}`;
 
@@ -192,15 +176,15 @@
 
                 const meta = document.createElement("div");
                 meta.className = "item-meta";
+                meta.textContent = `${item.category}${item.attunement ? " • Requires Attunement" : ""}`;
 
-                const metaText = document.createElement("span");
-                metaText.textContent = `${item.category}${item.attunement ? " • Requires Attunement" : ""}`;
-
-                const rsTag = document.createElement("span");
-                rsTag.className = `ruleset-tag ruleset-${ruleset}`;
-                rsTag.textContent = ruleset === "2024" ? "2024" : "5e (2014)";
-
-                meta.append(metaText, rsTag);
+                const crafting = document.createElement("div");
+                crafting.className = "item-crafting";
+                const recipeText = item.crafting_recipe || "?";
+                const specialText = item.special_materials ?? "?";
+                crafting.innerHTML =
+                    `<div><strong>Crafting:</strong> ${recipeText}</div>` +
+                    `<div><strong>Special Materials:</strong> ${specialText}</div>`;
 
                 const desc = document.createElement("div");
                 desc.className = "item-desc";
@@ -214,7 +198,7 @@
                     desc.appendChild(p);
                 }
 
-                card.append(header, meta, desc);
+                card.append(header, meta, crafting, desc);
 
                 if (isLong) {
                     const toggle = document.createElement("button");
@@ -252,14 +236,13 @@
                 }
             }
             populateCategories();
-            renderTabs();
             renderItems();
         }
 
         searchEl.addEventListener("input", renderItems);
-        rulesetEl.addEventListener("change", renderItems);
+        rarityEl.addEventListener("change", renderItems);
         categoryEl.addEventListener("change", renderItems);
-        attunementEl.addEventListener("change", renderItems);
+        materialEl.addEventListener("change", renderItems);
 
         init();
     </script>
