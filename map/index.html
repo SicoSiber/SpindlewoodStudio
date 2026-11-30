@@ -75,7 +75,7 @@
     <script>
         const API_BASE = "https://pi.sicosiber.com/api/hexes";
         const COLS = 39; // x: 1..39
-        const ROWS = 42; // y: 0..41
+        const ROWS = 42; // y: 1..42
         const R = 24;
         const DX = 1.5 * R;
         const DY = Math.sqrt(3) * R;
@@ -133,7 +133,7 @@
         function hexCenter(x, y) {
             const cx = PAD + R + (x - 1) * DX;
             const oddOffset = (x % 2 === 1) ? 0.5 * DY : 0;
-            const cy = PAD + 0.5 * DY + y * DY + oddOffset;
+            const cy = PAD + 0.5 * DY + (y - 1) * DY + oddOffset;
             return { cx, cy };
         }
 
@@ -225,7 +225,7 @@
             const frag = document.createDocumentFragment();
 
             for (let x = 1; x <= COLS; x++) {
-                for (let y = 0; y < ROWS; y++) {
+                for (let y = 1; y <= ROWS; y++) {
                     const coord = `${x},${y}`;
                     const { cx, cy } = hexCenter(x, y);
 
@@ -323,7 +323,7 @@
         }
 
         function focusBeggarstown() {
-            const { cx, cy } = hexCenter(19, 38);
+            const { cx, cy } = hexCenter(19, 39);
             focusArea(cx, cy, 950);
         }
 
