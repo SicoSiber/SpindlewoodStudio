@@ -4,32 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Wildemark Map | Apotheosis</title>
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
     <header>
         <div class="header-container">
             <div class="brand-titles">
                 <h1>Wildemark Map</h1>
-                <p>Hexcrawl atlas of Wildemark (1 hex = 1 league / ~3 miles). Click any tile to edit terrain and community notes.</p>
             </div>
         </div>
     </header>
 
     <main>
         <section class="map-panel" aria-label="Wildemark Hex Map">
-            <div class="map-toolbar">
-                <div class="toolbar-group">
-                    <button type="button" class="btn-secondary" id="zoom-in">Zoom +</button>
-                    <button type="button" class="btn-secondary" id="zoom-out">Zoom -</button>
-                    <button type="button" class="btn-secondary" id="focus-start">Focus Beggarstown</button>
-                    <button type="button" class="btn-secondary" id="fit-all">Fit Full Map</button>
-                </div>
-                <div class="toolbar-group">
-                    <input type="text" id="jump-coord" class="jump-input" placeholder="e.g. 19,40" aria-label="Jump to coordinate" />
-                    <button type="button" class="btn-secondary" id="jump-btn">Go</button>
-                </div>
-            </div>
             <div class="map-viewport" id="map-viewport">
                 <svg id="hex-svg" xmlns="http://www.w3.org/2000/svg">
                     <g id="hex-layer"></g>
@@ -64,15 +51,17 @@
                 <textarea id="notes-input" class="field-textarea" placeholder="Add landmarks, dangers, factions, or discoveries..." disabled></textarea>
             </div>
 
-            <label class="checkbox-row" for="loot-checkbox">
-                <input type="checkbox" id="loot-checkbox" disabled />
-                <span>Potential Loot</span>
-            </label>
+            <div class="checkbox-group">
+                <label class="checkbox-row" for="loot-checkbox">
+                    <input type="checkbox" id="loot-checkbox" disabled />
+                    <span>Potential Loot</span>
+                </label>
 
-            <label class="checkbox-row" for="warning-checkbox">
-                <input type="checkbox" id="warning-checkbox" disabled />
-                <span>Warning</span>
-            </label>
+                <label class="checkbox-row" for="warning-checkbox">
+                    <input type="checkbox" id="warning-checkbox" disabled />
+                    <span>Warning</span>
+                </label>
+            </div>
 
             <button type="button" class="btn-primary" id="save-btn" disabled>Save Tile to Database</button>
             <div class="save-status" id="save-status">Loading map data...</div>
@@ -466,20 +455,7 @@
             }
         });
 
-        document.getElementById("zoom-in").addEventListener("click", () => zoomBy(0.8));
-        document.getElementById("zoom-out").addEventListener("click", () => zoomBy(1.25));
-        document.getElementById("focus-start").addEventListener("click", focusBeggarstown);
-        document.getElementById("fit-all").addEventListener("click", fitAll);
-        document.getElementById("jump-btn").addEventListener("click", () => {
-            const raw = document.getElementById("jump-coord").value.trim();
-            const m = raw.match(/^(\d+)\s*,\s*(\d+)$/);
-            if (!m) return;
-            const coord = `${Number(m[1])},${Number(m[2])}`;
-            if (!cellNodes.has(coord)) return;
-            const { cx, cy } = hexCenter(Number(m[1]), Number(m[2]));
-            focusArea(cx, cy, 650);
-            selectHex(coord);
-        });
+        document.querySelectorAll(".toolbar-group").forEach(() => {});
 
         function buildLegend() {
             for (const [key, info] of Object.entries(TERRAINS)) {
